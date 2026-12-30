@@ -1,12 +1,10 @@
-import { chromium } from 'playwright'
+import { launch } from './launch.mjs'
 import { strict as assert } from 'node:assert'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 
 const url = process.argv[2] || pathToFileURL('AnyPlaylist.html').toString()
-const browser = await chromium.launch(
-  process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
-)
+const browser = await launch()
 try {
   for (const width of [320, 390, 768, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } })
@@ -24,8 +22,8 @@ try {
     await fits()
     await click('Format guide')
     await click('Close guide')
-    await click('Use dark theme')
     await click('Use light theme')
+    await click('Use dark theme')
     await click('Swap source and destination')
     await page.getByRole('button', { name: 'From Serato DJ' }).waitFor()
     await click('Swap source and destination')

@@ -165,7 +165,7 @@ function mixxx(table) {
   let skipped = 0
   for (const c of table('cues')) {
     const t = byId.get(c.track_id)
-    if (!t || c.position < 0 || (c.hotcue < 0 && c.type !== 1 && c.type !== 2)) continue
+    if (!t || c.position < 0 || ![1, 2, 4].includes(c.type)) continue
     if (!t.sampleRate) {
       skipped++
       continue
@@ -235,44 +235,32 @@ function engineMarkers(v, rate, loop) {
   }
   return cues
 }
+// Engine DJ stores alternating major/minor keys in circle-of-fifths order.
+const engineKeys = 'C Am G Em D Bm A F#m E C#m B G#m F# D#m Db Bbm Ab Fm Eb Cm Bb Gm F Dm'.split(
+  ' ',
+)
 async function engine(table) {
   const byId = new Map(),
     lists = new Map()
   let skipped = 0
-  for (const r of table('track')) {
-    if (!r.path) continue
-    const t = {
-      path: r.path,
-      title: r.title,
-      artist: r.artist,
-      album: r.album,
-      genre: r.genre,
-      bpm: r.bpm || r.bpmana,
-      comments: r.comment,
-      year: r.year,
-      label: r.label,
-      duration: r.length,
-      bitrate: r.bitrate,
-      cues: [],
-      grid: [],
-    }
-    byId.set(r.id, t)
+  // Database2 stores performance blobs either in Track or in a related
+  // PerformanceData table. Stream both to avoid retaining overview waveforms.
+  async function performance(r, t) {
+    if (!t) return
+
     try {
       const track = await unpack(r.trackdata)
-      const rate = track?.getFloat64(0) || r.samplerate
+      const beat = await unpack(r.beatdata)
+      const rate = track?.getFloat64(0) || r.samplerate || beat?.getFloat64(0)
       if (!rate) {
         if (r.quickcues || r.loops) skipped++
-        continue
+        return
       }
       t.sampleRate = rate
-      if (track) t.duration = Number(track.getBigInt64(8)) / rate
+      if (track) t.duration = Number(track.getBigInt64(8)) / rate || t.duration
       t.cues = engineMarkers(await unpack(r.quickcues), rate, false)
       const loops = engineMarkers(r.loops?.length ? view(r.loops) : null, rate, true)
-      for (const c of loops) {
-        if (t.cues.some((x) => x.slot === c.slot)) c.slot = -1
-        t.cues.push(c)
-      }
-      const beat = await unpack(r.beatdata)
+      t.cues.push(...loops)
       if (beat) {
         let i = 17
         for (let grid = 0; grid < 2 && i + 8 <= beat.byteLength; grid++) {
@@ -295,6 +283,36 @@ async function engine(table) {
     } catch {
       skipped++
     }
+  }
+  for (const r of table('track')) {
+    if (!r.path) continue
+    const t = {
+      path: r.path,
+      title: r.title,
+      artist: r.artist,
+      album: r.album,
+      genre: r.genre,
+      bpm: r.bpmanalyzed || r.bpm,
+      key: engineKeys[r.key] || (typeof r.key === 'string' ? r.key : ''),
+      composer: r.composer,
+      remixer: r.remixer,
+      number: r.playorder,
+      size: r.filebytes,
+      rating: r.rating > 0 ? Math.min(5, Math.round(r.rating / 20)) * 51 : 0,
+      comments: r.comment,
+      year: r.year,
+      label: r.label,
+      duration: r.length,
+      bitrate: r.bitrate,
+      cues: [],
+      grid: [],
+    }
+    byId.set(r.id, t)
+    if (r.trackdata || r.quickcues || r.loops || r.beatdata) await performance(r, t)
+  }
+  for (const r of table('performancedata')) {
+    // SQLite returns NULL in the record for INTEGER PRIMARY KEY aliases.
+    await performance(r, byId.get(r.trackid ?? r.id))
   }
   for (const r of table('playlist')) lists.set(r.id, { name: r.title || r.name, items: new Map() })
   for (const r of table('playlistentity')) lists.get(r.listid)?.items.set(r.id, r)

@@ -30,7 +30,7 @@ test('Mixxx database uses actual track rates, stereo sample offsets, overflow pa
  CREATE TABLE PlaylistTracks(playlist_id INTEGER,track_id INTEGER,position INTEGER);
  INSERT INTO Playlists VALUES(7,'Example',0);
  INSERT INTO PlaylistTracks VALUES(7,22,2),(7,400,1);
- INSERT INTO cues VALUES(1,400,1,288000.0,0.0,0,'Intro',16711680),(2,22,2,48000.0,96000.0,1,'Loop',255);
+ INSERT INTO cues VALUES(1,400,1,288000.0,0.0,0,'Intro',16711680),(2,22,4,48000.0,96000.0,12,'Loop',255),(3,22,4,48000.0,96000.0,-1,'Memory loop',255);
  `)
     const l = db.prepare('INSERT INTO track_locations VALUES (?,?)'),
       t = db.prepare('INSERT INTO library VALUES (?, ?, ?, ?, ?, 0, ?)')
@@ -54,6 +54,10 @@ test('Mixxx database uses actual track rates, stereo sample offsets, overflow pa
   assert.equal(a.cues[0].start, 1.5)
   assert.equal(a.comments, '🌙'.repeat(5000))
   assert.equal(b.cues[0].end, 1.5)
+  assert.deepEqual(
+    b.cues.map((c) => c.slot),
+    [12, -1],
+  )
 })
 function compressed(data) {
   const length = Buffer.alloc(4)
@@ -108,4 +112,32 @@ test('Engine DJ qCompress, hot cues, loops, variable sample rate and linked play
 test('unrelated databases cannot trigger SQL', async () => {
   const file = fixture((db) => db.exec('CREATE TABLE unrelated(a int);'))
   await assert.rejects(readFile(file), /Mixxx/)
+})
+test('Engine DJ separate PerformanceData table resolves SQLite row IDs and analyzed metadata', async () => {
+  const file = fixture((db) => {
+    db.exec(`CREATE TABLE Track(id INTEGER PRIMARY KEY, path TEXT, title TEXT, bpm INTEGER, bpmAnalyzed REAL, rating INTEGER, key INTEGER);
+ CREATE TABLE PerformanceData(trackId INTEGER PRIMARY KEY,trackData BLOB,quickCues BLOB);
+ INSERT INTO Track VALUES(18,'../Contents/A.wav','A',125,125.35,80,19);`)
+    const track = Buffer.alloc(68)
+    track.writeDoubleBE(96000)
+    track.writeBigInt64BE(9600000n, 8)
+    const cue = Buffer.alloc(8 + 16)
+    cue.writeBigInt64BE(1n)
+    cue[8] = 3
+    cue.write('Cue', 9)
+    cue.writeDoubleBE(144000, 12)
+    cue.writeUInt32BE(0xff010203, 20)
+    db.prepare('INSERT INTO PerformanceData VALUES(?,?,?)').run(
+      18,
+      compressed(track),
+      compressed(cue),
+    )
+  })
+  const result = await readFile(file)
+  const t = result.options[0].tracks[0]
+  assert.equal(t.cues[0].start, 1.5)
+  assert.equal(t.key, 'Cm')
+  assert.equal(t.rating, 204)
+  assert.equal(t.bpm, 125.35)
+  assert.equal(t.sampleRate, 96000)
 })

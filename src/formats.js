@@ -1,3 +1,4 @@
+import { exportCues } from './cues.js'
 import { readCrate, writeCrate } from './serato.js'
 import { readDatabase } from './database.js'
 
@@ -670,8 +671,10 @@ export function convert(target, name, tracks) {
   if (tracks.some((t) => !t.path.trim() || /[\0\r\n]/.test(t.path)))
     throw Error('A replacement left an invalid path. Check your path settings.')
   if (target === 'serato') return writeCrate(tracks)
-  if (target === 'vdj') return writeVDJ(tracks)
+  if (target === 'vdj')
+    return writeVDJ(tracks.map((t) => ({ ...t, cues: exportCues(t.cues, true) })))
   if (target === 'mixxx') return writeM3U(tracks)
+  tracks = tracks.map((t) => ({ ...t, cues: exportCues(t.cues) }))
   if (target === 'traktor') return writeNML(name, tracks)
   return writeRB(name, tracks)
 }

@@ -128,3 +128,37 @@ test('VirtualDJ merge keeps unrelated songs, custom data and existing hot cues',
   assert.match(merged.xml, /D:\/test.mp3/)
   assert.match(merged.xml, /Name="Vamp"/)
 })
+
+test('Mixxx second-bank loops map back to their original pads without mutating the library', async () => {
+  const source = normalize({
+    path: '/Test.wav',
+    cues: [
+      { slot: 2, start: 0.125 },
+      { slot: 12, start: 0.25, end: 0.75 },
+    ],
+  })
+  for (const target of ['rb', 'traktor', 'engine', 'vdj']) {
+    const converted = await readFile(file(convert(target, 'Precision', [source])))
+    assert.deepEqual(
+      converted.options[0].tracks[0].cues.map((c) => c.slot),
+      [2, 4],
+    )
+  }
+  assert.equal(source.cues[1].slot, 12)
+})
+test('overlapping Serato cue and loop indices use different pads on shared banks', async () => {
+  const source = normalize({
+    path: '/Test.wav',
+    bpm: 120,
+    cues: [
+      { slot: 0, start: 0.25, end: 0.75 },
+      { slot: 0, start: 0.125 },
+      { slot: 1, start: 1 },
+    ],
+  })
+  const converted = await readFile(file(convert('rb', 'Precision', [source])))
+  assert.deepEqual(
+    converted.options[0].tracks[0].cues.map((c) => c.slot),
+    [2, 0, 1],
+  )
+})

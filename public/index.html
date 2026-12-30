@@ -1,18 +1,64 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AnyPlaylist — DJ playlist converter</title>
+    <title>DJ Playlist Converter for rekordbox, Serato &amp; More | AnyPlaylist</title>
     <meta
       name="description"
-      content="Convert DJ playlists between rekordbox, Serato DJ, Traktor, VirtualDJ, Engine DJ and Mixxx locally in your browser. Preview cues and metadata before exporting."
+      content="Convert DJ playlists between rekordbox, Serato, Traktor, VirtualDJ, Engine DJ and Mixxx for free. Preview hot cues and loops locally without re-encoding audio."
     />
+    <link rel="canonical" href="https://anyplaylist.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AnyPlaylist" />
+    <meta property="og:title" content="AnyPlaylist — Free DJ Playlist Converter" />
+    <meta
+      property="og:description"
+      content="Move playlists between six DJ apps. Check hot cues, loops and track paths before you export. Your music stays on your device."
+    />
+    <meta property="og:url" content="https://anyplaylist.vercel.app/" />
+    <meta property="og:image" content="https://anyplaylist.vercel.app/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="AnyPlaylist showing a rekordbox XML to Serato DJ crate conversion"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AnyPlaylist — Free DJ Playlist Converter" />
+    <meta
+      name="twitter:description"
+      content="Convert DJ playlists and check cue points in your browser. No uploads or audio re-encoding."
+    />
+    <meta name="twitter:image" content="https://anyplaylist.vercel.app/preview.png" />
+    <meta
+      name="twitter:image:alt"
+      content="The AnyPlaylist DJ playlist converter with rekordbox and Serato DJ selected"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "AnyPlaylist",
+        "url": "https://anyplaylist.vercel.app/",
+        "image": "https://anyplaylist.vercel.app/preview.png",
+        "description": "Browser-based DJ playlist converter for rekordbox XML, Serato crates, Traktor NML, VirtualDJ, Engine DJ and Mixxx.",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and a modern browser",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+        "sameAs": "https://github.com/miskahm/anyplaylist"
+      }
+    </script>
     <link rel="icon" href="/mark.svg" />
     <link rel="stylesheet" href="/app.css" />
     <script defer src="/app.js"></script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript
+      >Enable JavaScript to convert playlists locally or read the
+      <a href="https://github.com/miskahm/anyplaylist#use-it">playlist import guide</a>.</noscript
+    >
   </body>
 </html>

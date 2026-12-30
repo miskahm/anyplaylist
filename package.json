@@ -8,7 +8,8 @@
     "build": "node build.mjs",
     "test": "node --test --experimental-test-isolation=none tests/*.test.js",
     "offline": "npm run build && node offline.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "test:advanced": "node tests/advanced.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.2",

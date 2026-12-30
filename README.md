@@ -1,8 +1,32 @@
-# AnyPlaylist
+# AnyPlaylist — DJ playlist converter
 
-[Open the converter](https://anyplaylist.vercel.app/)
+[**Convert a DJ playlist online**](https://anyplaylist.vercel.app/) · [Supported file formats](#supported-dj-software-and-file-formats) · [Audio fidelity](#audio-fidelity) · [Run locally](#develop-and-deploy)
 
-AnyPlaylist converts DJ playlists in the browser. Files stay in memory. There is no upload service, account, database server or analytics dependency.
+AnyPlaylist is a free browser tool for moving playlists between **rekordbox, Serato DJ, Traktor, VirtualDJ, Engine DJ and Mixxx**. Preview track order, hot cues, saved loops, BPM and musical keys before exporting. Your files stay on your device. No account or audio upload is required.
+
+[![AnyPlaylist converting a rekordbox XML playlist to a Serato DJ crate](public/preview.png)](https://anyplaylist.vercel.app/)
+
+## Inspect hot cues and loops
+
+Expand a track to see its color-coded cue pads and timeline. Use **Audio files and cue tags** to match a local file by name. When your browser supports the codec, press a pad to audition a cue or repeat a saved loop. Press the active pad again to pause. The overview in the drop area is decorative. The track timeline shows your imported positions.
+
+## Common playlist conversions
+
+### rekordbox XML to Serato DJ crate
+
+Export your rekordbox collection as XML, choose a playlist and export a `.crate` file. A Serato crate holds paths and track order. To transfer numbered hot cues and loops, use **Audio files and cue tags** to save tagged copies of matching WAV, AIFF or MP3 files. Keep the original music backed up.
+
+### Serato DJ to rekordbox or Traktor
+
+Open a legacy `.crate` file and match the original audio files to read Serato Markers2. Check the drive prefix and cue times, then export rekordbox `.xml` or Traktor `.nml`. The crate alone cannot supply cue points.
+
+### Traktor NML to Engine DJ
+
+Select a Traktor playlist or collection, choose Engine DJ and export a rekordbox XML file. Open that file in Engine DJ Desktop’s rekordbox panel. Check which cue type the importer selects.
+
+### Mixxx and VirtualDJ playlists
+
+For the most detail, use a copy of `mixxxdb.sqlite` or VirtualDJ’s `database.xml`. For a specific VirtualDJ playlist, select its M3U alongside the database. Plain M3U and M3U8 playlists carry track paths but no hot cues.
 
 ## Use it
 
@@ -11,6 +35,8 @@ AnyPlaylist converts DJ playlists in the browser. Files stay in memory. There is
 3. If music moved, replace its path prefix. For instance, replace `Users/dj/Music/` with `D:/Music/`. Crate and Engine DJ paths may be relative. Check that the resulting paths point at real files.
 4. Save the JSON backup to retain the selected playlist's normalized data. Reopen it later with **Choose file**. It does not contain music or replace the original library backup.
 5. Export the destination file. Follow the in-app format guide. Test a few tracks in a backup library before a performance.
+
+## Supported DJ software and file formats
 
 | Software | Input | Output | What transfers |
 | --- | --- | --- | --- |
@@ -29,11 +55,23 @@ Ordinary conversion works on paths and metadata alone. **Audio files and cue tag
 
 MP3 audio frames and WAV/AIFF audio chunks are copied verbatim. No decoding, resampling, dithering, bit-depth changes or lossy encoding takes place. Existing cue and loop entries in the tagged copy are replaced. Legacy Markers_ conflicts and unsupported tag/container variants are skipped. The archive is limited to under 4 GB. Original files are never modified.
 
+## Compatibility checks
+
+The [test suite](tests) covers round trips, cue timing, playlist ordering, database fixtures, malformed input, and audio preservation. Browser tests exercise file uploads and downloads at four viewport widths.
+
+- Independent readers from [serato-connect](https://github.com/chrisle/serato-connect), [pyserato](https://github.com/laker-93/pyserato), [pyrekordbox](https://github.com/dylanljones/pyrekordbox) and [traktor-nml-utils](https://pypi.org/project/traktor-nml-utils/) opened sample exports.
+- Mixxx 2.6.1 read a 125 ms hot cue and a 250–750 ms loop from four tagged test files. FFmpeg reported identical audio-stream hashes before and after tagging, including 96 kHz 24-bit PCM and 192 kHz 32-bit float WAVs.
+- Mixxx can store imported loops on pads 9–16. When converting back to eight pads, AnyPlaylist maps those loops into the first bank and resolves conflicting slots. Keep the JSON backup for original numbering.
+- Tested both inline and separate performance data with synthetic cue records using [libdjinterop reference schemas](https://github.com/xsco/libdjinterop/tree/main/testdata/ref/engine) for SC5000 firmware 2.0.0, 3.4.0, 4.3.4 and 5.0.1.
+- These checks cover specific files and readers. Verify your own tracks in the destination software before a set.
+
 ## Develop and deploy
 
 Use Node 22.14 or newer and npm. Run `npm ci`, then `npm run dev` and open http://localhost:5173. Run `npm test` for fixture, database, binary and audio integrity tests. Run `npm run offline` to build a standalone AnyPlaylist.html.
 
 For browser tests install Chromium using `npx playwright install chromium` or set CHROME_PATH to an installed executable. After the offline build run `npm run test:browser`, or supply a hosted URL as `npm run test:browser -- https://anyplaylist.vercel.app/`. The suite covers four viewport sizes and the crate export and re-import flow using demo data.
+
+Run `npm run test:advanced` for invalid files, playlist selection, path changes, backup restore, VirtualDJ merges, cue audition and tagged WAV downloads. Both browser suites accept a URL and support `BROWSER=firefox` or `BROWSER=webkit` with the corresponding Playwright browser installed.
 
 Vercel uses the **Other** preset, `npm run build` and `dist`. No environment variables are required. The deployed Content Security Policy disallows outbound connections. Connect the repository's main branch for production builds.
 

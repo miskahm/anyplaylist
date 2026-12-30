@@ -1,3 +1,4 @@
+import { exportCues } from './cues.js'
 // Crate integers and strings are big-endian. ID3 tag sizes use sync-safe integers.
 const enc = new TextEncoder(),
   text = (b) => new TextDecoder().decode(b)
@@ -197,7 +198,7 @@ export function taggedCopy(mp3, track) {
   if (mp3.legacy) throw Error('Legacy Markers_ would override the new cues. This copy was skipped.')
   const slots = new Set(),
     usable = []
-  for (const cue of track.cues) {
+  for (const cue of exportCues(track.cues, true)) {
     if (cue.start < 0 || cue.slot < 0 || cue.slot > 7 || slots.has([!!cue.end, cue.slot].join()))
       continue
     slots.add([!!cue.end, cue.slot].join())

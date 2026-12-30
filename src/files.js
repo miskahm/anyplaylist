@@ -1,4 +1,4 @@
-import { basename, slash, readFile, normalize } from './formats.js'
+import { basename, stem, slash, readFile, normalize } from './formats.js'
 import { inspectAudio, taggedCopy } from './serato.js'
 
 export function download(data, name) {
@@ -22,11 +22,12 @@ export async function load(files, source) {
     )
   const [library, list] = await Promise.all([readFile(db, source), readFile(playlist, 'vdj')])
   if (library.source !== 'vdj') throw Error('Choose a VirtualDJ database.xml to pair with M3U.')
-  const byPath = new Map(library.options.at(-1).tracks.map((t) => [slash(t.path), t]))
+  const pathKey = (p) => (/^[a-z]:/i.test(p) ? slash(p).toLowerCase() : slash(p))
+  const byPath = new Map(library.options.at(-1).tracks.map((t) => [pathKey(t.path), t]))
   let missed = 0
   for (const option of list.options)
     option.tracks = option.tracks.map((t) => {
-      const full = byPath.get(slash(t.path))
+      const full = byPath.get(pathKey(t.path))
       if (!full) missed++
       return full || t
     })
@@ -37,7 +38,7 @@ export async function load(files, source) {
 }
 export async function attach(files, tracks) {
   const map = new Map(),
-    seen = new Set(),
+    audio = new Map(),
     dupes = new Set(),
     copies = [],
     errors = []
@@ -69,13 +70,13 @@ export async function attach(files, tracks) {
       const mp3 = await inspectAudio(file)
       const tags = Object.fromEntries(
         Object.entries(mp3.tags).filter(
-          ([k, v]) => v && (!t[k] || (k === 'title' && t.title === basename(t.path).slice(0, -4))),
+          ([k, v]) => v && (!t[k] || (k === 'title' && t.title === stem(t.path))),
         ),
       )
       const updated = normalize({ ...t, ...tags, cues: t.cues.length ? t.cues : mp3.cues })
       result.push(updated)
       cache.set(key, updated)
-      seen.add(key)
+      audio.set(t.path, file)
       if (t.cues.length) copies.push({ name: file.name, data: taggedCopy(mp3, t) })
       else if (mp3.legacy) errors.push(file.name + ': Legacy markers may differ from Markers2.')
     } catch (err) {
@@ -85,9 +86,10 @@ export async function attach(files, tracks) {
   }
   return {
     tracks: result,
+    audio,
     copies,
     message:
-      seen.size +
+      audio.size +
       ' of ' +
       files.length +
       ' audio files matched.' +
