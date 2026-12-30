@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vercel/
+*.bundle
+.env*
+.DS_Store
+AnyPlaylist.html
+
+repository/
+*.zip
