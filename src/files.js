@@ -1,85 +1,151 @@
-import {basename,slash,readFile,normalize} from './formats.js'
-import {inspectAudio,taggedCopy} from './serato.js'
+import { basename, slash, readFile, normalize } from './formats.js'
+import { inspectAudio, taggedCopy } from './serato.js'
 
-export function download(data,name){
- const link=document.createElement('a')
- link.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'application/octet-stream'}))
- link.download=name
- document.body.append(link);link.click();link.remove()
- setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+export function download(data, name) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(
+    data instanceof Blob ? data : new Blob([data], { type: 'application/octet-stream' }),
+  )
+  link.download = name
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
-export async function load(files,source){
- if(files.length===1)return readFile(files[0],source)
- const db=files.find(f=>/\.xml$/i.test(f.name)),playlist=files.find(f=>/\.m3u8?$/i.test(f.name))
- if(files.length!==2||!db||!playlist)throw Error('Select one library or playlist at a time. You can also pair a VirtualDJ XML with one M3U.')
- const [library,list]=await Promise.all([readFile(db,source),readFile(playlist,'vdj')])
- if(library.source!=='vdj')throw Error('Choose a VirtualDJ database.xml to pair with M3U.')
- const byPath=new Map(library.options.at(-1).tracks.map(t=>[slash(t.path),t]))
- let missed=0
- for(const option of list.options)option.tracks=option.tracks.map(t=>{
- const full=byPath.get(slash(t.path))
- if(!full)missed++
- return full||t
- })
- return {...list,warning:missed?missed+' paths had no exact match in the VirtualDJ database.':''}
+export async function load(files, source) {
+  if (files.length === 1) return readFile(files[0], source)
+  const db = files.find((f) => /\.xml$/i.test(f.name)),
+    playlist = files.find((f) => /\.m3u8?$/i.test(f.name))
+  if (files.length !== 2 || !db || !playlist)
+    throw Error(
+      'Select one library or playlist at a time. You can also pair a VirtualDJ XML with one M3U.',
+    )
+  const [library, list] = await Promise.all([readFile(db, source), readFile(playlist, 'vdj')])
+  if (library.source !== 'vdj') throw Error('Choose a VirtualDJ database.xml to pair with M3U.')
+  const byPath = new Map(library.options.at(-1).tracks.map((t) => [slash(t.path), t]))
+  let missed = 0
+  for (const option of list.options)
+    option.tracks = option.tracks.map((t) => {
+      const full = byPath.get(slash(t.path))
+      if (!full) missed++
+      return full || t
+    })
+  return {
+    ...list,
+    warning: missed ? missed + ' paths had no exact match in the VirtualDJ database.' : '',
+  }
 }
-export async function attach(files,tracks){
- const map=new Map(),seen=new Set(),dupes=new Set(),copies=[],errors=[]
- for(const file of files){
- const key=file.name.toLowerCase()
- if(map.has(key))dupes.add(key)
- map.set(key,file)
- }
- const paths=new Map()
- for(const t of tracks){
- const key=basename(t.path).toLowerCase()
- if(paths.has(key)&&paths.get(key)!==t.path)dupes.add(key)
- paths.set(key,t.path)
- }
- const result=[],cache=new Map()
- for(const t of tracks){
- const key=basename(t.path).toLowerCase(),file=map.get(key)
- if(!file||dupes.has(key)||! /\.(mp3|wav|aiff?|aifc)$/i.test(key)){result.push(t);continue}
- if(cache.has(key)){result.push(cache.get(key));continue}
- try{
- const mp3=await inspectAudio(file)
- const tags=Object.fromEntries(Object.entries(mp3.tags).filter(([k,v])=>v&&(!t[k]||k==='title'&&t.title===basename(t.path).slice(0,-4))))
- const updated=normalize({...t,...tags,cues:t.cues.length?t.cues:mp3.cues})
- result.push(updated);cache.set(key,updated);seen.add(key)
- if(t.cues.length)copies.push({name:file.name,data:taggedCopy(mp3,t)})
- else if(mp3.legacy)errors.push(file.name+': Legacy markers may differ from Markers2.')
- }catch(err){
- if(!cache.has(key))result.push(t)
- errors.push(file.name+': '+err.message)
- }
- }
- return {tracks:result,copies,message:seen.size+' of '+files.length+' audio files matched.'+(dupes.size?' Duplicate filenames skipped.':'')+(errors.length?' '+errors[0]:'')}
+export async function attach(files, tracks) {
+  const map = new Map(),
+    seen = new Set(),
+    dupes = new Set(),
+    copies = [],
+    errors = []
+  for (const file of files) {
+    const key = file.name.toLowerCase()
+    if (map.has(key)) dupes.add(key)
+    map.set(key, file)
+  }
+  const paths = new Map()
+  for (const t of tracks) {
+    const key = basename(t.path).toLowerCase()
+    if (paths.has(key) && paths.get(key) !== t.path) dupes.add(key)
+    paths.set(key, t.path)
+  }
+  const result = [],
+    cache = new Map()
+  for (const t of tracks) {
+    const key = basename(t.path).toLowerCase(),
+      file = map.get(key)
+    if (!file || dupes.has(key) || !/\.(mp3|wav|aiff?|aifc)$/i.test(key)) {
+      result.push(t)
+      continue
+    }
+    if (cache.has(key)) {
+      result.push(cache.get(key))
+      continue
+    }
+    try {
+      const mp3 = await inspectAudio(file)
+      const tags = Object.fromEntries(
+        Object.entries(mp3.tags).filter(
+          ([k, v]) => v && (!t[k] || (k === 'title' && t.title === basename(t.path).slice(0, -4))),
+        ),
+      )
+      const updated = normalize({ ...t, ...tags, cues: t.cues.length ? t.cues : mp3.cues })
+      result.push(updated)
+      cache.set(key, updated)
+      seen.add(key)
+      if (t.cues.length) copies.push({ name: file.name, data: taggedCopy(mp3, t) })
+      else if (mp3.legacy) errors.push(file.name + ': Legacy markers may differ from Markers2.')
+    } catch (err) {
+      if (!cache.has(key)) result.push(t)
+      errors.push(file.name + ': ' + err.message)
+    }
+  }
+  return {
+    tracks: result,
+    copies,
+    message:
+      seen.size +
+      ' of ' +
+      files.length +
+      ' audio files matched.' +
+      (dupes.size ? ' Duplicate filenames skipped.' : '') +
+      (errors.length ? ' ' + errors[0] : ''),
+  }
 }
 // STORE-only ZIP: audio frames are copied verbatim, without a codec.
-const lookup=Uint32Array.from({length:256},(_,c)=>{
- for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)
- return c>>>0
+const lookup = Uint32Array.from({ length: 256 }, (_, c) => {
+  for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0)
+  return c >>> 0
 })
-const u16=n=>Uint8Array.of(n,n>>>8)
-const u32=n=>Uint8Array.of(n,n>>>8,n>>>16,n>>>24)
-export async function archive(files){
- const local=[],central=[]
- let offset=0
- if(files.length>=65535||files.reduce((n,f)=>n+f.data.size+1024,0)>=0xffffffff)throw Error('Choose a smaller batch of audio files (under 4 GB).')
- for(const {name,data} of files){
- const filename=new TextEncoder().encode(basename(name))
- let crc=-1
- const stream=data.stream().getReader()
- while(true){
- const {done,value}=await stream.read()
- if(done)break
- for(const b of value)crc=(crc>>>8)^lookup[(crc^b)&255]
- }
- const common=[u16(20),u16(2048),u16(0),u16(0),u16(33),u32(~crc),u32(data.size),u32(data.size),u16(filename.length),u16(0)]
- local.push(u32(0x04034b50),...common,filename,data)
- central.push(u32(0x02014b50),u16(20),...common,new Uint8Array(10),u32(offset),filename)
- offset+=30+filename.length+data.size
- }
- const index=new Blob(central)
- return new Blob([...local,index,u32(0x06054b50),u32(0),u16(files.length),u16(files.length),u32(index.size),u32(offset),u16(0)],{type:'application/zip'})
+const u16 = (n) => Uint8Array.of(n, n >>> 8)
+const u32 = (n) => Uint8Array.of(n, n >>> 8, n >>> 16, n >>> 24)
+export async function archive(files) {
+  const local = [],
+    central = []
+  let offset = 0
+  if (files.length >= 65535 || files.reduce((n, f) => n + f.data.size + 1024, 0) >= 0xffffffff)
+    throw Error('Choose a smaller batch of audio files (under 4 GB).')
+  for (const { name, data } of files) {
+    const filename = new TextEncoder().encode(basename(name))
+    let crc = -1
+    const stream = data.stream().getReader()
+    while (true) {
+      const { done, value } = await stream.read()
+      if (done) break
+      for (const b of value) crc = (crc >>> 8) ^ lookup[(crc ^ b) & 255]
+    }
+    const common = [
+      u16(20),
+      u16(2048),
+      u16(0),
+      u16(0),
+      u16(33),
+      u32(~crc),
+      u32(data.size),
+      u32(data.size),
+      u16(filename.length),
+      u16(0),
+    ]
+    local.push(u32(0x04034b50), ...common, filename, data)
+    central.push(u32(0x02014b50), u16(20), ...common, new Uint8Array(10), u32(offset), filename)
+    offset += 30 + filename.length + data.size
+  }
+  const index = new Blob(central)
+  return new Blob(
+    [
+      ...local,
+      index,
+      u32(0x06054b50),
+      u32(0),
+      u16(files.length),
+      u16(files.length),
+      u32(index.size),
+      u32(offset),
+      u16(0),
+    ],
+    { type: 'application/zip' },
+  )
 }

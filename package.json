@@ -1,1 +1,25 @@
-{"name":"anyplaylist","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"node build.mjs --serve","build":"node build.mjs","test":"node --test --experimental-test-isolation=none tests/*.test.js","offline":"npm run build && node offline.mjs"},"dependencies":{"@fontsource-variable/inter":"6.0.2","lucide-react":"1.97.0","react":"19.1.0","react-dom":"19.1.0"},"devDependencies":{"@xmldom/xmldom":"^0.9.12","esbuild":"0.27.0","playwright":"1.66.1","prettier":"^3.10.3"}}
+{
+  "name": "anyplaylist",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node build.mjs --serve",
+    "build": "node build.mjs",
+    "test": "node --test --experimental-test-isolation=none tests/*.test.js",
+    "offline": "npm run build && node offline.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "6.0.2",
+    "lucide-react": "1.97.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "esbuild": "0.27.0",
+    "playwright": "1.66.1",
+    "prettier": "^3.10.3"
+  }
+}
