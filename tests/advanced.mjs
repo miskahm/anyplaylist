@@ -205,6 +205,8 @@ try {
     await page.getByText('Audio files and cue tags').click()
     await match(fixture('A.wav', tagged, 'audio/wav'))
     await page.getByText(/1 hot cue · 1 loop/).waitFor()
+    const restored = await download(() => button('Export .xml').click())
+    assert.match(restored.content.toString(), /<TEMPO Inizio="0.125" Bpm="120"/)
     await target('Mixxx')
     const playlist = await download(() => button('Export .m3u8').click())
     assert(playlist.content.includes('old/A.wav'))

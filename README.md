@@ -14,11 +14,11 @@ Expand a track to see its color-coded cue pads and timeline. Use **Audio files a
 
 ### rekordbox XML to Serato DJ crate
 
-Export your rekordbox collection as XML, choose a playlist and export a `.crate` file. A Serato crate holds paths and track order. To transfer numbered hot cues and loops, use **Audio files and cue tags** to save tagged copies of matching WAV, AIFF or MP3 files. Keep the original music backed up.
+Export your rekordbox collection as XML, choose a playlist and export a `.crate` file. A Serato crate holds paths and track order. To transfer numbered hot cues and loops, use **Audio files and cue tags** to save tagged copies of matching WAV, AIFF, native FLAC or MP3 files. Keep the original music backed up.
 
 ### Serato DJ to rekordbox or Traktor
 
-Open a legacy `.crate` file and match the original audio files to read Serato Markers2. Check the drive prefix and cue times, then export rekordbox `.xml` or Traktor `.nml`. The crate alone cannot supply cue points.
+Open a legacy `.crate` file and match the original audio files to read Serato Markers2 and BeatGrid tags. Check the drive prefix and cue times, then export rekordbox `.xml` or Traktor `.nml`. The crate alone cannot supply cue points.
 
 ### Traktor NML to Engine DJ
 
@@ -41,7 +41,7 @@ For the most detail, use a copy of `mixxxdb.sqlite` or VirtualDJ’s `database.x
 | Software | Input | Output | What transfers |
 | --- | --- | --- | --- |
 | rekordbox | Collection XML | XML | Playlist order, track tags, numbered and memory cues, loop boundaries, colors and tempo markers |
-| Serato DJ | Legacy .crate | Legacy .crate | Ordered volume-relative paths. Use matching audio for Serato Markers2. This does not edit Serato 4 SQLite libraries. |
+| Serato DJ | Legacy .crate | Legacy .crate | Ordered volume-relative paths. Use matching audio for Serato Markers2 and BeatGrid. This does not edit Serato 4 SQLite libraries. |
 | Traktor | .nml | .nml | Paths, tags, hot cues, loops, grid anchors. A single BPM is used across the track. |
 | VirtualDJ | database.xml, optionally with M3U | XML fragment or merged copy, plus separate M3U | Song metadata and POIs in XML. Playlist order in M3U. Merge keeps existing fields and occupied cue slots. |
 | Engine DJ | Database2/m.db or M3U | rekordbox XML | Engine Desktop imports XML. Database reading covers common Track and PlaylistEntity schemas with sample-based cues and loops. |
@@ -51,18 +51,21 @@ Close the DJ software before copying a database so that pending changes are writ
 
 ### Audio fidelity
 
-Ordinary conversion works on paths and metadata alone. **Audio files and cue tags** is optional. It matches unique filenames and reads existing ID3 text and Serato Markers2. If a playlist track already has numbered cues, it can create a separate copy with those cues and loops in slots 1–8. The ZIP stores audio files without compression. Extract copies before importing and point the destination playlist at their real locations.
+Ordinary conversion works on paths and metadata alone. **Audio files and cue tags** is optional. It matches unique filenames and reads ID3 frames, native FLAC Vorbis comments, Serato Markers2 cues and Serato BeatGrid tags. If a playlist track already has numbered cues, it can create a separate copy with those cues and loops in slots 1–8. The ZIP stores audio files without compression. Extract copies before importing and point the destination playlist at their real locations.
 
-Use **Match more files** to add tracks from another folder. A new match with the same filename replaces the previous match. For WAV and AIFF files, the sample rate and bit depth come from the file header. A warning appears if those values differ from your playlist. Check that you picked the correct version. **Clear matches** returns to the playlist’s original metadata and cues.
+Use **Match more files** to add tracks from another folder. A new match with the same filename replaces the previous match. For WAV, AIFF and native FLAC files, the sample rate and bit depth come from the file header. A warning appears if those values differ from your playlist. Check that you picked the correct version. **Clear matches** returns to the playlist’s original metadata and cues.
 
-During export, MP3 audio frames and WAV/AIFF audio chunks are copied verbatim. No decoding, resampling, dithering, bit-depth changes or lossy encoding takes place during conversion. Preview playback uses your browser and device audio settings and has no effect on the download. Existing cue and loop entries in the tagged copy are replaced. Legacy Markers_ conflicts and unsupported tag/container variants are skipped. The archive is limited to under 4 GB. Original files are never modified.
+The converter can add a missing Serato BeatGrid tag for compatible 4/4 grids with whole beats between markers. Existing BeatGrid tags are preserved, including empty or unreadable tags. Check tempo changes in the destination app, which may rely on its own beat analysis. Only native FLAC streams that start with `fLaC` are supported.
+
+During export, MP3 and FLAC frames and WAV/AIFF audio chunks are copied verbatim. No decoding, resampling, dithering, bit-depth changes or lossy encoding takes place during conversion. Preview playback uses your browser and device audio settings and has no effect on the download. Writing playlist cues replaces the cue and loop entries in the copy. A grid-only copy retains existing cues. Legacy Markers_ conflicts and unsupported tag/container variants are skipped. The archive is limited to under 4 GB. Original files are never modified.
 
 ## Compatibility checks
 
 The [test suite](tests) covers round trips, cue timing, playlist ordering, database fixtures, malformed input, and audio preservation. Browser tests exercise file uploads and downloads at four viewport widths.
 
 - Independent readers from [serato-connect](https://github.com/chrisle/serato-connect), [pyserato](https://github.com/laker-93/pyserato), [pyrekordbox](https://github.com/dylanljones/pyrekordbox) and [traktor-nml-utils](https://pypi.org/project/traktor-nml-utils/) opened sample exports.
-- Mixxx 2.6.1 read a 125 ms hot cue and a 250–750 ms loop from four tagged test files. FFmpeg reported identical audio-stream hashes before and after tagging, including 96 kHz 24-bit PCM and 192 kHz 32-bit float WAVs.
+- Mixxx 2.6.1 read a 125 ms hot cue and a 250–750 ms loop from tagged WAV, AIFF, MP3 and FLAC test files. FFmpeg reported identical audio-stream hashes before and after tagging, including 96 kHz 24-bit PCM and 192 kHz 32-bit float WAVs.
+- pyserato read both markers in a two-tempo grid from MP3 and FLAC exports. Mixxx picked up the initial BPM in that test. Verify tempo changes manually in Mixxx. Custom cue colors are preserved as RGB values. Readers restricted to the Serato palette, including pyserato, can reject other colors.
 - Mixxx can store imported loops on pads 9–16. When converting back to eight pads, AnyPlaylist maps those loops into the first bank and resolves conflicting slots. Keep the JSON backup for original numbering.
 - Tested both inline and separate performance data with synthetic cue records using [libdjinterop reference schemas](https://github.com/xsco/libdjinterop/tree/main/testdata/ref/engine) for SC5000 firmware 2.0.0, 3.4.0, 4.3.4 and 5.0.1.
 - These checks cover specific files and readers. Verify your own tracks in the destination software before a set.
@@ -80,6 +83,7 @@ Vercel uses the **Other** preset, `npm run build` and `dist`. No environment var
 ## Format research
 
 - [chrisle/serato-connect](https://github.com/chrisle/serato-connect), [pyserato](https://github.com/laker-93/pyserato) and [Serato Markers2 research](https://github.com/Holzhaus/serato-tags/blob/main/docs/serato_markers2.md) distinguish crate membership from embedded audio tags.
+- [FLAC metadata blocks](https://www.rfc-editor.org/rfc/rfc9639.html#section-8), [Serato containers](https://github.com/Holzhaus/serato-tags/blob/main/docs/fileformats.md), [BeatGrid](https://github.com/Holzhaus/serato-tags/blob/main/docs/serato_beatgrid.md) and [cue colors](https://github.com/Holzhaus/serato-tags/blob/main/docs/colors.md) describe audio tags and timing.
 - [rekordbox XML specification](https://cdn.rekordbox.com/files/20200410160904/xml_format_list.pdf) describes collection keys, tempo and position markers.
 - [dj-data-converter](https://github.com/digital-dj-tools/dj-data-converter) and [Traktor cue storage](https://github.com/mixxxdj/mixxx/wiki/Traktor-Cue-Storage-Format) document timing and grid differences.
 - [Mixxx schema](https://github.com/mixxxdj/mixxx/blob/main/res/schema.xml) and [cue DAO](https://github.com/mixxxdj/mixxx/blob/main/src/library/dao/cuedao.cpp) describe the stereo sample positions used by the reader.

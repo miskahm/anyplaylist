@@ -36,6 +36,9 @@ export async function load(files, source) {
     warning: missed ? missed + ' paths had no exact match in the VirtualDJ database.' : '',
   }
 }
+// macOS and Windows can use different Unicode forms for the same name.
+export const audioKey = (name) => name.normalize('NFC').toLowerCase()
+
 export async function attach(files, tracks) {
   const map = new Map(),
     audio = new Map(),
@@ -44,22 +47,22 @@ export async function attach(files, tracks) {
     corrections = [],
     errors = []
   for (const file of files) {
-    const key = file.name.toLowerCase()
+    const key = audioKey(file.name)
     if (map.has(key)) dupes.add(key)
     map.set(key, file)
   }
   const paths = new Map()
   for (const t of tracks) {
-    const key = basename(t.path).toLowerCase()
+    const key = audioKey(basename(t.path))
     if (paths.has(key) && paths.get(key) !== t.path) dupes.add(key)
     paths.set(key, t.path)
   }
   const result = [],
     cache = new Map()
   for (const t of tracks) {
-    const key = basename(t.path).toLowerCase(),
+    const key = audioKey(basename(t.path)),
       file = map.get(key)
-    if (!file || dupes.has(key) || !/\.(mp3|wav|aiff?|aifc)$/i.test(key)) {
+    if (!file || dupes.has(key) || !/\.(mp3|wav|aiff?|aifc|flac)$/i.test(key)) {
       result.push(t)
       continue
     }
@@ -84,11 +87,19 @@ export async function attach(files, tracks) {
         tags[field] = value
       }
       if (changed) corrections.push(file.name)
-      const updated = normalize({ ...t, ...tags, cues: t.cues.length ? t.cues : meta.cues })
+      const grid = t.grid?.length ? t.grid : meta.grid
+      const updated = normalize({
+        ...t,
+        ...tags,
+        cues: t.cues.length ? t.cues : meta.cues,
+        grid,
+        bpm: t.bpm || tags.bpm || grid[0]?.bpm,
+      })
       result.push(updated)
       cache.set(key, updated)
       audio.set(t.path, file)
-      if (t.cues.length) copies.push({ name: file.name, data: taggedCopy(meta, t) })
+      if (t.cues.length || (t.grid?.length && !meta.hasGrid))
+        copies.push({ name: file.name, data: taggedCopy(meta, t) })
       else if (meta.legacy) errors.push(file.name + ': Legacy markers may differ from Markers2.')
     } catch (err) {
       if (!cache.has(key)) result.push(t)
@@ -111,7 +122,8 @@ export async function attach(files, tracks) {
           (corrections.length > 1 ? ' and ' + (corrections.length - 1) + ' more' : '') +
           '. Using the sample rate and bit depth from the audio files. Check that you matched the right version.'
         : '') +
-      (errors.length ? ' ' + errors[0] : ''),
+      (errors.length ? ' ' + errors[0] : '') +
+      (errors.length > 1 ? ' There were ' + errors.length + ' audio warnings in total.' : ''),
   }
 }
 // STORE-only ZIP: audio frames are copied verbatim, without a codec.

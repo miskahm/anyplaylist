@@ -1,3 +1,5 @@
+import { readBeatGrid, writeBeatGrid } from './beatgrid.js'
+import { inspectFlac } from './flac.js'
 import { exportCues } from './cues.js'
 // Crate integers and strings are big-endian. ID3 tag sizes use sync-safe integers.
 const enc = new TextEncoder(),
@@ -152,6 +154,8 @@ async function inspectID3(file, container = false) {
   let frames = [],
     tags = {},
     entries = [],
+    beatGrid,
+    markerFrame,
     legacy = false
   for (let i = 0; i < b.length && b[i];) {
     const id = text(b.subarray(i, i + 4)),
@@ -174,7 +178,10 @@ async function inspectID3(file, container = false) {
       }
       string()
       const description = string()
+      if (description === 'Serato BeatGrid') beatGrid = d.subarray(pos)
       if (description === 'Serato Markers2') {
+        if (markerFrame) throw Error('Multiple Serato marker frames. Copy skipped.')
+        markerFrame = b.subarray(i, i + 10 + size)
         entries = markers(d.subarray(pos))
         replace = true
       }
@@ -188,14 +195,16 @@ async function inspectID3(file, container = false) {
     tags,
     cues,
     legacy,
+    grid: readBeatGrid(beatGrid),
+    hasGrid: !!beatGrid,
+    markerFrame,
     frames,
     version,
     entries,
     audio: file.slice(tagged ? length + 10 : 0),
   }
 }
-export function taggedCopy(mp3, track) {
-  if (mp3.legacy) throw Error('Legacy Markers_ would override the new cues. This copy was skipped.')
+export function taggedCopy(meta, track) {
   const slots = new Set(),
     usable = []
   for (const cue of exportCues(track.cues, true)) {
@@ -204,49 +213,54 @@ export function taggedCopy(mp3, track) {
     slots.add([!!cue.end, cue.slot].join())
     usable.push(encodeCue(cue))
   }
-  if (!usable.length) throw Error('No numbered cues or loops in slots 1–8.')
-  const entries = [...mp3.entries.filter((e) => !['CUE', 'LOOP'].includes(e.key)), ...usable]
-  const payload = join(
-    enc.encode('\0application/octet-stream\0\0Serato Markers2\0'),
-    markerPayload(entries),
-  )
-  const frame = join(
-    enc.encode('GEOB'),
-    mp3.version === 4 ? syncSize(payload.length) : be(payload.length),
-    bytes(0, 0),
-    payload,
-  )
-  const frames = [...mp3.frames]
+  if (meta.legacy && usable.length)
+    throw Error('Legacy Markers_ would override the new cues. This copy was skipped.')
+  const grid = meta.hasGrid ? undefined : writeBeatGrid(track.grid)
+  if (!usable.length && !grid)
+    throw Error('No numbered cues in slots 1–8 or transferable beatgrid.')
+  const markers = usable.length
+    ? markerPayload([...meta.entries.filter((e) => !['CUE', 'LOOP'].includes(e.key)), ...usable])
+    : undefined
+  if (meta.withSeratoTags) return meta.withSeratoTags(markers, grid, track)
+  const frames = [...meta.frames]
+  function addTag(name, data) {
+    const payload = join(enc.encode('\0application/octet-stream\0\0Serato ' + name + '\0'), data)
+    frames.push(
+      join(
+        enc.encode('GEOB'),
+        meta.version === 4 ? syncSize(payload.length) : be(payload.length),
+        bytes(0, 0),
+        payload,
+      ),
+    )
+  }
+  if (markers) addTag('Markers2', markers)
+  else if (meta.markerFrame) frames.push(meta.markerFrame)
+  if (grid) addTag('BeatGrid', grid)
   // Preserve existing text frames, adding only absent tags to the copy.
   for (const [id, key] of Object.entries(tagNames)) {
     if (
       !track[key] ||
-      Object.hasOwn(mp3.tags, key) ||
-      track[key] === String(mp3.filename || '').replace(/\.[^.]*$/, '')
+      Object.hasOwn(meta.tags, key) ||
+      track[key] === String(meta.filename || '').replace(/\.[^.]*$/, '')
     )
       continue
     const s = String(track[key])
     const data =
-      mp3.version === 4 ? join(bytes(3), enc.encode(s)) : join(bytes(1, 254, 255), wide(s))
+      meta.version === 4 ? join(bytes(3), enc.encode(s)) : join(bytes(1, 254, 255), wide(s))
     frames.push(
       join(
         enc.encode(id),
-        mp3.version === 4 ? syncSize(data.length) : be(data.length),
+        meta.version === 4 ? syncSize(data.length) : be(data.length),
         bytes(0, 0),
         data,
       ),
     )
   }
-  const length = frames.reduce((n, f) => n + f.length, frame.length)
-  const id3 = new Blob([
-    enc.encode('ID3'),
-    bytes(mp3.version, 0, 0),
-    syncSize(length),
-    ...frames,
-    frame,
-  ])
-  if (mp3.wrap) return mp3.wrap(id3)
-  return new Blob([id3, mp3.audio], { type: 'audio/mpeg' })
+  const length = frames.reduce((n, f) => n + f.length, 0)
+  const id3 = new Blob([enc.encode('ID3'), bytes(meta.version, 0, 0), syncSize(length), ...frames])
+  if (meta.wrap) return meta.wrap(id3)
+  return new Blob([id3, meta.audio], { type: 'audio/mpeg' })
 }
 
 // RIFF/WAVE and FORM/AIFF store ID3 inside a sized, even-aligned chunk.
@@ -317,6 +331,20 @@ async function inspectContainer(file) {
   return model
 }
 export async function inspectAudio(file) {
+  if (/\.flac$/i.test(file.name)) {
+    const { tags, marker, beatGrid, withSeratoTags } = await inspectFlac(file)
+    const entries = marker ? markers(marker) : []
+    const cues = entries.filter((e) => ['CUE', 'LOOP'].includes(e.key)).map(decodeCue)
+    return {
+      tags,
+      cues,
+      entries,
+      grid: readBeatGrid(beatGrid),
+      hasGrid: !!beatGrid,
+      withSeratoTags,
+      filename: file.name,
+    }
+  }
   const meta = /\.(wav|aiff?|aifc)$/i.test(file.name)
     ? await inspectContainer(file)
     : await inspectID3(file)

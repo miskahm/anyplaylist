@@ -123,3 +123,89 @@ test('bad RIFF lengths are rejected', async () => {
     /size/,
   )
 })
+
+function flacBlock(type, data) {
+  const block = Buffer.alloc(4)
+  block.writeUInt8(type)
+  block.writeUIntBE(data.length, 1, 3)
+  return Buffer.concat([block, data])
+}
+const flacInfo = Buffer.alloc(34)
+flacInfo.writeBigUInt64BE((96000n << 44n) | (1n << 41n) | (23n << 36n) | 192000n, 10)
+const flacFrames = Buffer.from([255, 248, 1, 2, 3, 4, 5])
+const flacFile = (...blocks) =>
+  new File(['fLaC', flacBlock(blocks.length ? 0 : 128, flacInfo), ...blocks, flacFrames], '音.flac')
+function flacComments(...fields) {
+  const field = (s) => Buffer.concat([u32(Buffer.byteLength(s)), Buffer.from(s)])
+  return flacBlock(4, Buffer.concat([field('test'), u32(fields.length), ...fields.map(field)]))
+}
+
+test('FLAC adds a terminal comment to a bare stream, preserves STREAMINFO and audio frames', async () => {
+  const file = flacFile()
+  const meta = await inspectAudio(file)
+  assert.equal(meta.tags.sampleRate, 96000)
+  assert.equal(meta.tags.bitDepth, 24)
+  assert.equal(meta.tags.duration, 2)
+  const grid = [{ start: 0.125, bpm: 122, beat: 1, meter: '4/4' }]
+  const copy = taggedCopy(meta, { ...track, grid })
+  const b = Buffer.from(await copy.arrayBuffer())
+  assert.equal(b[4], 0)
+  assert.deepEqual(b.subarray(8, 42), flacInfo)
+  assert.equal(b[42], 132)
+  assert.deepEqual(b.subarray(46 + b.readUIntBE(43, 3)), flacFrames)
+  const roundtrip = await inspectAudio(new File([copy], '音.flac'))
+  assert.deepEqual(roundtrip.cues, track.cues)
+  assert.deepEqual(roundtrip.grid, grid)
+  assert.equal(roundtrip.tags.title, track.title)
+  assert.equal(roundtrip.tags.artist, track.artist)
+})
+test('FLAC keeps other comments, artwork and application blocks across cue replacements', async () => {
+  const existing = [
+    'Title=Do not overwrite',
+    'ARTIST=One',
+    'artist=Two',
+    'COMMENT=A=B',
+    'DATE=2024-10-24',
+    'SERATO_BEATGRID=keep',
+  ]
+  const artwork = flacBlock(6, Buffer.from('cover image'))
+  const application = flacBlock(130, Buffer.from('other data'))
+  const original = flacFile(flacComments(...existing), artwork, application)
+  const first = taggedCopy(await inspectAudio(original), track)
+  const reread = await inspectAudio(new File([first], 'music.flac'))
+  assert.equal(reread.tags.title, 'Do not overwrite')
+  assert.equal(reread.tags.artist, 'One / Two')
+  assert.equal(reread.tags.comments, 'A=B')
+  assert.equal(reread.tags.year, '2024')
+  const second = taggedCopy(reread, { ...track, cues: [track.cues[1]] })
+  const bytes = Buffer.from(await second.arrayBuffer())
+  for (const field of existing) assert(bytes.includes(field))
+  const rest = Buffer.concat([artwork, application, flacFrames])
+  assert.deepEqual(bytes.subarray(-rest.length), rest)
+  assert.equal(bytes.toString('latin1').match(/SERATO_MARKERS_V2=/gi).length, 1)
+  const again = await inspectAudio(new File([second], 'music.flac'))
+  assert.deepEqual(again.cues, [track.cues[1]])
+})
+test('ambiguous and malformed FLAC comments are rejected before writing', async () => {
+  const last = flacBlock(129, Buffer.alloc(10))
+  await assert.rejects(
+    inspectAudio(flacFile(flacComments('TITLE=one'), flacComments('TITLE=two'), last)),
+    /Multiple FLAC/,
+  )
+  await assert.rejects(inspectAudio(flacFile(flacBlock(4, u32(5000)), last)), /Truncated FLAC/)
+  await assert.rejects(
+    inspectAudio(flacFile(flacComments('SERATO_MARKERS_V2=YWJjZA=='), last)),
+    /Unrecognized FLAC/,
+  )
+})
+
+test('matching handles decomposed and precomposed filenames without changing paths', async () => {
+  const song = normalize({ ...track, path: '/Music/Björk.wav' })
+  const file = new File([makeWav(96000, 24, 1)], 'BJÖRK.WAV'.normalize('NFD'))
+  const result = await attach([file], [song])
+  assert.equal(result.audio.get(song.path), file)
+  assert.equal(result.tracks[0].path, song.path)
+  assert.equal(result.copies[0].name, file.name)
+  const ambiguous = await attach([file, new File([file], 'Björk.wav')], [song])
+  assert.equal(ambiguous.audio.size, 0)
+})

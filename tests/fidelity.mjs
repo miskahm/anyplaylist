@@ -14,6 +14,7 @@ const formats = [
   ['Float.wav', 192000, 'pcm_f32le'],
   ['Master.aiff', 48000, 'pcm_s24be'],
   ['Radio.mp3', 48000, 'libmp3lame'],
+  ['Lossless.flac', 96000, 'flac'],
 ]
 function ffmpeg(...args) {
   return execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', ...args], { encoding: 'utf8' })
@@ -25,7 +26,7 @@ function info(path) {
     '-select_streams',
     'a:0',
     '-show_entries',
-    'stream=codec_name,sample_rate,channels,bits_per_sample',
+    'stream=codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample',
     '-of',
     'json',
     path,
@@ -62,6 +63,7 @@ try {
       '2',
       '-codec:a',
       codec,
+      ...(codec === 'flac' ? ['-sample_fmt', 's32'] : []),
       path,
     )
     return path
@@ -78,6 +80,7 @@ try {
           '" Location="file://localhost/Music/' +
           name +
           '" SampleRate="44100">' +
+          '<TEMPO Inizio="0.125" Bpm="120" Metro="4/4" Battito="1"/>' +
           '<POSITION_MARK Name="Break" Start="0.125" Type="0" Num="2"/>' +
           '<POSITION_MARK Name="Tail" Start="0.5" End="1" Type="4" Num="4"/></TRACK>',
       )
@@ -102,7 +105,7 @@ try {
   await fileInput.setInputFiles(files.slice(0, 2))
   await page.getByText(/2 of 2 audio files matched/).waitFor()
   await fileInput.setInputFiles(files.slice(2))
-  await page.getByText(/4 of 4 audio files matched/).waitFor()
+  await page.getByText(/5 of 5 audio files matched/).waitFor()
   await page.getByText('Studio.wav', { exact: true }).click()
   await page.getByText(/96000 Hz · 24-bit/).waitFor()
   const loop = page.getByRole('button', { name: 'Preview Loop 5 at 0.500s' })
@@ -115,16 +118,18 @@ try {
   await loop.click()
   const [zip] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByText('Download tagged copies (4)').click(),
+    page.getByText('Download tagged copies (5)').click(),
   ])
   const archive = await zip.path()
   for (const [i, [name, rate]] of formats.entries()) {
     const tagged = execFileSync('unzip', ['-p', archive, name], { maxBuffer: 4 * 1024 * 1024 })
-    assert(tagged.includes('Serato Markers2'))
+    assert(tagged.includes(name.endsWith('.flac') ? 'serato_markers_v2=' : 'Serato Markers2'))
+    assert(tagged.includes(name.endsWith('.flac') ? 'serato_beatgrid=' : 'Serato BeatGrid'))
     const path = join(dir, 'tagged-' + name)
     writeFileSync(path, tagged)
     const source = info(files[i])
     assert.equal(Number(source.sample_rate), rate)
+    if (source.codec_name === 'flac') assert.equal(Number(source.bits_per_raw_sample), 24)
     assert.deepEqual(info(path), source)
     console.log(name, source.codec_name, rate, 'Hz, identical audio stream')
   }

@@ -26,7 +26,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { apps, convert, safeName, writeM3U, slash } from './formats.js'
-import { load, download, attach, archive } from './files.js'
+import { load, download, attach, archive, audioKey } from './files.js'
 import { Logo, Art } from './art.jsx'
 import { demo } from './demo.js'
 import { mergeVirtual } from './virtual.js'
@@ -391,8 +391,8 @@ function Review({ data, option, to }) {
     try {
       // Keep other matches when adding music from a different folder.
       // A replacement is always evaluated against the original playlist.
-      const selected = new Set(files.map((file) => file.name.toLowerCase()))
-      const previous = [...audio.values()].filter((file) => !selected.has(file.name.toLowerCase()))
+      const selected = new Set(files.map((file) => audioKey(file.name)))
+      const previous = [...audio.values()].filter((file) => !selected.has(audioKey(file.name)))
       const res = await attach([...files, ...previous], option.tracks)
       setTracks(res.tracks)
       setCopies(res.copies)
@@ -552,20 +552,20 @@ function Review({ data, option, to }) {
           <ChevronDown />
         </summary>
         <p>
-          Match WAV, AIFF, or MP3 files by unique filename. Read ID3 and Serato Markers2 for tracks
-          without cues, or create copies with playlist cues replacing their cue and loop tags. Only
-          numbered slots 1–8 transfer. Open a matched track to seek on the timeline or press a cue
-          pad to listen. Press the active pad again to pause.
+          Match WAV, AIFF, FLAC, or MP3 files by unique filename to recover missing cues, tags and
+          beatgrids. Open a matched track to seek on its timeline or press a cue pad to listen.
+          Press the active pad again to pause.
         </p>
         <p>
-          For Serato or Mixxx, import the extracted copies at the playlist paths. Keep originals
-          backed up. No resampling, bit-depth changes, or re-encoding.
+          Tagged copies replace cue and loop tags with playlist slots 1–8 and can add a missing 4/4
+          grid. Existing beatgrid tags stay intact. Import the extracted copies at the playlist
+          paths. Originals stay untouched. No resampling or re-encoding.
         </p>
         <input
           type="file"
           ref={input}
           hidden
-          accept=".mp3,.wav,.aif,.aiff,.aifc"
+          accept=".mp3,.wav,.aif,.aiff,.aifc,.flac"
           multiple
           onChange={(e) => {
             matchAudio([...e.target.files])

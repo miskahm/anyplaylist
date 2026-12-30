@@ -105,6 +105,9 @@ export default function TrackDetail({ track: t, file }) {
           t.key,
           t.sampleRate ? t.sampleRate + ' Hz' : '',
           t.bitDepth ? t.bitDepth + '-bit' : '',
+          t.grid.length
+            ? t.grid.length + (t.grid.length === 1 ? ' grid marker' : ' grid markers')
+            : '',
           t.comments,
         ]
           .filter(Boolean)
