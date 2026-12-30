@@ -4,7 +4,7 @@ export function Logo({ id }) {
     <svg className={'software ' + id} viewBox="0 0 40 40" aria-hidden="true">
       {id === 'rb' ? (
         <>
-          <rect width="40" height="40" rx="9" fill="#17181c" />
+          <rect width="40" height="40" fill="#17181c" />
           <g stroke="white" fill="none" strokeWidth="1.7">
             <circle cx="20" cy="20" r="13.5" />
             <path d="M7.5 15.4Q20 9.5 32.5 15.4M7.5 24.6Q20 30.5 32.5 24.6M15.4 7.5Q9.5 20 15.4 32.5M24.6 7.5Q30.5 20 24.6 32.5" />
@@ -12,7 +12,7 @@ export function Logo({ id }) {
         </>
       ) : id === 'serato' ? (
         <>
-          <rect width="40" height="40" rx="9" fill="#141518" />
+          <rect width="40" height="40" fill="#141518" />
           <g fill="white" transform="rotate(-24 20 20)">
             {[12, 19, 23, 26, 27, 26, 23, 19, 12].map((h, i) => (
               <rect
@@ -21,14 +21,13 @@ export function Logo({ id }) {
                 y={7.5 + i * 2.9}
                 width={h}
                 height="1.85"
-                rx=".92"
               />
             ))}
           </g>
         </>
       ) : id === 'traktor' ? (
         <>
-          <rect width="40" height="40" rx="9" fill="#181a1d" />
+          <rect width="40" height="40" fill="#181a1d" />
           <circle cx="20" cy="20" r="14" fill="white" />
           <path
             d="M9 10L20 17L31 10M9 30L20 23L31 30M10 9L17 20L10 31M30 9L23 20L30 31"
@@ -40,24 +39,18 @@ export function Logo({ id }) {
         </>
       ) : id === 'vdj' ? (
         <>
-          <rect width="40" height="40" rx="9" fill="#e62625" />
+          <rect width="40" height="40" fill="#e62625" />
           <circle cx="20" cy="20" r="13.5" stroke="white" strokeWidth="1.7" fill="none" />
           <path fill="white" d="M10 15h5l5 8 5-8h5L20 30zM17 15h6l-3 5z" />
         </>
       ) : id === 'engine' ? (
         <>
-          <rect width="40" height="40" rx="9" fill="#16181b" />
-          <path
-            d="M31 10H15L7 20l8 10h16M8 20h19"
-            fill="none"
-            stroke="#28e0a1"
-            strokeWidth="4"
-            strokeLinejoin="round"
-          />
+          <rect width="40" height="40" fill="#16181b" />
+          <path d="M31 10H15L7 20l8 10h16M8 20h19" fill="none" stroke="#28e0a1" strokeWidth="4" />
         </>
       ) : (
         <>
-          <rect width="40" height="40" rx="9" fill="#18191e" />
+          <rect width="40" height="40" fill="#18191e" />
           <g fill="none" stroke="#ff9724" strokeWidth="3.3">
             <circle cx="20" cy="20" r="13" />
             <path d="M16 32V15l9 13V8" />
@@ -142,7 +135,6 @@ function Vinyl() {
       <path
         stroke="#17210d"
         strokeWidth="2.3"
-        strokeLinecap="round"
         d="M-9 -5l1-3m2 5 2-8m1 9 3-12m1 11 2-8m1 6 1-3"
         transform="translate(2,-.5)"
       />
@@ -182,12 +174,7 @@ export function Art() {
         ))}
         <path d="M10 74h780" opacity=".17" stroke="currentColor" />
       </g>
-      <path
-        d={waveform(-1, 0) + waveform(1, 0)}
-        stroke="url(#spectrum)"
-        strokeWidth="1.48"
-        strokeLinecap="round"
-      />
+      <path d={waveform(-1, 0) + waveform(1, 0)} stroke="url(#spectrum)" strokeWidth="1.48" />
       <path
         d={waveform(-1, 1) + waveform(1, 1)}
         stroke="url(#peaks)"

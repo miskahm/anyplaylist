@@ -1,4 +1,4 @@
-import TrackDetail from './TrackDetail.jsx'
+import TrackDetail, { formatTime } from './TrackDetail.jsx'
 import { exportCues } from './cues.js'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -58,6 +58,7 @@ function Picker({ source, value, onChange, locked }) {
       requestAnimationFrame(() => {
         const buttons = [...wrap.current.querySelectorAll('.menu button')]
         const i = buttons.indexOf(document.activeElement)
+        if (i === -1) return buttons.at(e.key === 'ArrowDown' ? 0 : -1)?.focus()
         buttons[(i + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus()
       })
     }
@@ -243,9 +244,6 @@ function Drop({ source, onLoad, onDemo, busy, error }) {
       )}
     </>
   )
-}
-function formatTime(n) {
-  return Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
 }
 function Preview({ data, to, reset }) {
   const [index, select] = useState(0)
@@ -545,8 +543,8 @@ function Review({ data, option, to }) {
         <p>
           Match WAV, AIFF, or MP3 files by unique filename. Read ID3 and Serato Markers2 for tracks
           without cues, or create copies with playlist cues replacing their cue and loop tags. Only
-          numbered slots 1–8 transfer. Open a matched track and press a cue pad to listen. Press a
-          loop pad again to stop.
+          numbered slots 1–8 transfer. Open a matched track to seek on the timeline or press a cue
+          pad to listen. Press the active pad again to pause.
         </p>
         <p>
           For Serato or Mixxx, import the extracted copies at the playlist paths. Keep originals

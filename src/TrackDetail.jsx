@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Headphones, Repeat2, Flag } from 'lucide-react'
+import { Play, Pause, Volume2, VolumeX, Repeat2, Flag } from 'lucide-react'
 
 const palette = [
   '#65ceff',
@@ -16,10 +16,18 @@ const paint = (cue, i) =>
 const seconds = (n) => n.toFixed(3) + 's'
 const label = (cue) => (cue.slot < 0 ? 'Memory' : (cue.end ? 'Loop ' : 'Cue ') + (cue.slot + 1))
 
+export function formatTime(n) {
+  return Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
+}
+
 export default function TrackDetail({ track: t, file }) {
   const ref = useRef(),
     box = useRef()
   const [duration, setDuration] = useState(0),
+    [time, setTime] = useState(0),
+    [running, setRunning] = useState(false),
+    [muted, setMuted] = useState(false),
+    [volume, setVolume] = useState(1),
     [error, setError] = useState(''),
     [active, setActive] = useState(-1)
   useEffect(() => {
@@ -31,6 +39,8 @@ export default function TrackDetail({ track: t, file }) {
     setError('')
     setActive(-1)
     setDuration(0)
+    setTime(0)
+    setRunning(false)
     if (!file) return
     const el = ref.current,
       url = URL.createObjectURL(file)
@@ -42,6 +52,13 @@ export default function TrackDetail({ track: t, file }) {
       URL.revokeObjectURL(url)
     }
   }, [file])
+  // Some media backends report the previous volume while paused.
+  // Keep the fader responsive and reapply its value when playback starts.
+  useEffect(() => {
+    if (!ref.current) return
+    ref.current.volume = volume
+    ref.current.muted = muted
+  }, [volume, muted, running, file])
   const playing = t.cues[active]
   useEffect(() => {
     const audio = ref.current
@@ -56,18 +73,20 @@ export default function TrackDetail({ track: t, file }) {
   }, [playing, duration])
   const length = duration || t.duration
   const position = (value) => Math.max(0, Math.min(100, (value / length) * 100)) + '%'
-  async function audition(c, i) {
+  async function audition(c, i = -1) {
     const audio = ref.current
-    if (!audio || !duration || c.start >= duration) return
-    if (active === i && !audio.paused) {
+    if (!audio || !duration || c?.start >= duration) return
+    if ((!c || active === i) && !audio.paused) {
       audio.pause()
       return
     }
-    audio.currentTime = Math.max(0, c.start)
+    if (c) audio.currentTime = Math.max(0, c.start)
     setActive(i)
+    setError('')
     try {
       await audio.play()
-    } catch {
+    } catch (e) {
+      if (e.name === 'AbortError') return
       setActive(-1)
       setError('Playback unavailable in this browser. You can still export the track.')
     }
@@ -90,34 +109,88 @@ export default function TrackDetail({ track: t, file }) {
           .filter(Boolean)
           .join(' · ')}
       </p>
-      {length > 0 && t.cues.length > 0 && (
-        <div className="timeline" role="img" aria-label="Cue timeline">
-          {t.cues.map((c, j) => (
-            <span
-              key={j}
-              title={label(c) + ' · ' + seconds(c.start)}
-              style={{
-                '--marker': paint(c, j),
-                left: position(c.start),
-                width: c.end ? position(c.end - c.start) : '2px',
+      {length > 0 && (t.cues.length > 0 || duration > 0) && (
+        <div className="timeline">
+          <div role="img" aria-label="Cue timeline">
+            {t.cues.map((c, j) => (
+              <span
+                key={j}
+                title={label(c) + ' · ' + seconds(c.start)}
+                style={{
+                  '--marker': paint(c, j),
+                  left: position(c.start),
+                  width: c.end ? position(c.end - c.start) : '2px',
+                }}
+              />
+            ))}
+          </div>
+          {duration > 0 && (
+            <input
+              type="range"
+              aria-label="Seek preview"
+              aria-valuetext={formatTime(time) + ' of ' + formatTime(duration)}
+              min="0"
+              max={duration}
+              step="0.01"
+              value={time}
+              onChange={(e) => {
+                const next = e.target.valueAsNumber
+                setActive(-1)
+                setTime(next)
+                ref.current.currentTime = next
               }}
             />
-          ))}
+          )}
         </div>
       )}
       {file && (
-        <div className="listen">
-          <Headphones size={16} />
+        <div className="listen" role="group" aria-label={'Preview ' + t.title}>
           <audio
             ref={ref}
-            controls
+            hidden
             preload="metadata"
-            aria-label={'Preview ' + t.title}
-            onLoadedMetadata={(e) => setDuration(e.target.duration)}
-            onPause={() => setActive(-1)}
+            onLoadedMetadata={(e) => {
+              const { duration } = e.target
+              if (Number.isFinite(duration)) setDuration(duration)
+            }}
+            onTimeUpdate={(e) => setTime(e.target.currentTime)}
+            onPlay={() => setRunning(true)}
+            onPause={() => {
+              setRunning(false)
+              setActive(-1)
+            }}
             onError={() =>
               setError('This browser cannot preview the matched audio. Export is still available.')
             }
+          />
+          <button
+            aria-label={running ? 'Pause preview' : 'Play preview'}
+            className="transport"
+            disabled={!duration}
+            onClick={() => audition()}
+          >
+            {running ? <Pause /> : <Play />}
+          </button>
+          <span>
+            <b>{formatTime(time)}</b> / {formatTime(duration)}
+          </span>
+          <button
+            aria-label={muted ? 'Unmute preview' : 'Mute preview'}
+            onClick={() => setMuted(!muted)}
+          >
+            {muted ? <VolumeX /> : <Volume2 />}
+          </button>
+          <input
+            type="range"
+            aria-label="Preview volume"
+            min="0"
+            max="100"
+            value={muted ? 0 : Math.round(volume * 100)}
+            onChange={(e) => {
+              const next = e.target.valueAsNumber
+              setMuted(next === 0)
+              if (next > 0) setVolume(next / 100)
+            }}
           />
         </div>
       )}

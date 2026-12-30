@@ -13,17 +13,38 @@ try {
     await page.goto(url)
     const click = (name) => page.getByRole('button', { name, exact: true }).click()
     await page.getByText('Drop your playlist here').waitFor()
-    const fits = async () =>
+    const fits = async () => {
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         true,
         'overflow at ' + width,
       )
+      const rounded = await page
+        .locator(
+          'button, input, select, dialog, summary, .card, .drop, .label span, .menu, .table, .pad, .notice, .software',
+        )
+        .evaluateAll((nodes) =>
+          nodes
+            .filter((node) => getComputedStyle(node).borderRadius !== '0px')
+            .map((node) => node.tagName + '.' + node.getAttribute('class')),
+        )
+      assert.deepEqual(rounded, [], 'Rounded corners at ' + width)
+    }
     await fits()
     await click('Format guide')
+    await fits()
     await click('Close guide')
     await click('Use light theme')
+    await fits()
     await click('Use dark theme')
+    const source = page.getByRole('button', { name: 'From rekordbox' })
+    await source.press('ArrowUp')
+    await page.locator('.menu button:last-child:focus').waitFor()
+    await fits()
+    await page.keyboard.press('ArrowDown')
+    await page.locator('.menu button:first-child:focus').waitFor()
+    await page.keyboard.press('Escape')
+    await page.locator('.choice:focus').waitFor()
     await click('Swap source and destination')
     await page.getByRole('button', { name: 'From Serato DJ' }).waitFor()
     await click('Swap source and destination')

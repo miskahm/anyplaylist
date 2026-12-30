@@ -8,7 +8,7 @@ AnyPlaylist is a free browser tool for moving playlists between **rekordbox, Ser
 
 ## Inspect hot cues and loops
 
-Expand a track to see its color-coded cue pads and timeline. Use **Audio files and cue tags** to match a local file by name. When your browser supports the codec, press a pad to audition a cue or repeat a saved loop. Press the active pad again to pause. The overview in the drop area is decorative. The track timeline shows your imported positions.
+Expand a track to see its color-coded cue pads and timeline. Use **Audio files and cue tags** to match a local file by name. When your browser supports the codec, press a pad to audition a cue or repeat a saved loop. Press the active pad again to pause. Drag the playhead or focus the timeline and use the arrow keys to seek. The overview in the drop area is decorative. The track timeline shows your imported positions.
 
 ## Common playlist conversions
 
@@ -53,7 +53,7 @@ Close the DJ software before copying a database so that pending changes are writ
 
 Ordinary conversion works on paths and metadata alone. **Audio files and cue tags** is optional. It matches unique filenames and reads existing ID3 text and Serato Markers2. If a playlist track already has numbered cues, it can create a separate copy with those cues and loops in slots 1–8. The ZIP stores audio files without compression. Extract copies before importing and point the destination playlist at their real locations.
 
-MP3 audio frames and WAV/AIFF audio chunks are copied verbatim. No decoding, resampling, dithering, bit-depth changes or lossy encoding takes place. Existing cue and loop entries in the tagged copy are replaced. Legacy Markers_ conflicts and unsupported tag/container variants are skipped. The archive is limited to under 4 GB. Original files are never modified.
+During export, MP3 audio frames and WAV/AIFF audio chunks are copied verbatim. No decoding, resampling, dithering, bit-depth changes or lossy encoding takes place during conversion. Preview playback uses your browser and device audio settings and has no effect on the download. Existing cue and loop entries in the tagged copy are replaced. Legacy Markers_ conflicts and unsupported tag/container variants are skipped. The archive is limited to under 4 GB. Original files are never modified.
 
 ## Compatibility checks
 
@@ -73,7 +73,7 @@ For browser tests install Chromium using `npx playwright install chromium` or se
 
 Run `npm run test:advanced` for invalid files, playlist selection, path changes, backup restore, VirtualDJ merges, cue audition and tagged WAV downloads. Both browser suites accept a URL and support `BROWSER=firefox` or `BROWSER=webkit` with the corresponding Playwright browser installed.
 
-Vercel uses the **Other** preset, `npm run build` and `dist`. No environment variables are required. The deployed Content Security Policy disallows outbound connections. Connect the repository's main branch for production builds.
+Vercel uses the **Other** preset, `npm run build` and `dist`. No environment variables are required. The deployed Content Security Policy restricts network connections to the same origin. Connect the repository's main branch for production builds.
 
 ## Format research
 

@@ -140,8 +140,8 @@ try {
         'px.',
     )
   }
-  {
-    const { page, button, open, download, target, check } = await setup(1280)
+  for (const width of [320, 1280]) {
+    const { page, button, open, download, target, check } = await setup(width)
     await open(xml)
     await page.getByText('Audio files and cue tags').click()
     const original = wav()
@@ -149,11 +149,32 @@ try {
     await match(original)
     await page.getByText('1 of 1 audio files matched.').waitFor()
     await page.getByText('Low Tide').click()
+    const audio = page.locator('audio')
+    await button('Play preview').click()
+    await page.waitForFunction(() => document.querySelector('audio').currentTime > 0)
+    await button('Pause preview').click()
+    assert(await audio.evaluate((a) => a.paused))
+    const seek = page.getByRole('slider', { name: 'Seek preview' })
+    await seek.press('Home')
+    await seek.press('ArrowRight')
+    await page.waitForFunction(
+      () => Math.abs(document.querySelector('audio').currentTime - 0.01) < 0.005,
+    )
+    await button('Mute preview').click()
+    await button('Unmute preview').waitFor()
+    assert(await audio.evaluate((a) => a.muted))
+    await button('Unmute preview').click()
+    const volume = page.getByRole('slider', { name: 'Preview volume' })
+    await volume.press('ArrowLeft')
+    assert.equal(await volume.inputValue(), '99')
+    assert(await page.locator('.listen').evaluate((el) => el.scrollWidth <= el.clientWidth))
     const cue = button('Preview Cue 3 at 0.250s')
     await cue.click()
     await page.waitForFunction(() => {
       const a = document.querySelector('audio')
-      return a && !a.paused && a.currentTime >= 0.25
+      return (
+        a && !a.paused && a.currentTime >= 0.25 && !a.muted && Math.abs(a.volume - 0.99) < 0.001
+      )
     })
     const loop = button('Preview Loop 5 at 0.750s')
     await loop.click()
@@ -184,7 +205,9 @@ try {
     await check()
     await page.close()
     console.log(
-      'Passed local cue audition, 24-bit / 96 kHz WAV payload verification, tagged ZIP, crate reimport, cue recovery and Mixxx M3U8.',
+      'Passed playback, seek, volume, cue audition, 24-bit / 96 kHz WAV payload verification, tagged ZIP, crate reimport, cue recovery and Mixxx M3U8 at ' +
+        width +
+        'px.',
     )
   }
 } finally {

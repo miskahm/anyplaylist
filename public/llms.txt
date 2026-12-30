@@ -1,0 +1,8 @@
+# AnyPlaylist
+
+> Free browser-based DJ playlist converter. Files are processed locally. No account or file upload service is required.
+
+- [Playlist converter](https://anyplaylist.vercel.app/): Convert DJ library exports, review cue positions, and download a playlist.
+- [Supported formats](https://github.com/miskahm/anyplaylist#supported-dj-software-and-file-formats): rekordbox XML, Serato crates, Traktor NML, VirtualDJ XML, Engine DJ and Mixxx.
+- [Audio fidelity](https://github.com/miskahm/anyplaylist#audio-fidelity): Legacy crates and M3U playlists do not contain hot cues. Optional WAV, AIFF and MP3 tagging preserves original audio data.
+- [Source code and tests](https://github.com/miskahm/anyplaylist): Build instructions, compatibility checks and limitations.
