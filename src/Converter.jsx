@@ -389,7 +389,11 @@ function Review({ data, option, to }) {
     wait(true)
     message('')
     try {
-      const res = await attach(files, option.tracks)
+      // Keep other matches when adding music from a different folder.
+      // A replacement is always evaluated against the original playlist.
+      const selected = new Set(files.map((file) => file.name.toLowerCase()))
+      const previous = [...audio.values()].filter((file) => !selected.has(file.name.toLowerCase()))
+      const res = await attach([...files, ...previous], option.tracks)
       setTracks(res.tracks)
       setCopies(res.copies)
       setAudio(res.audio)
@@ -400,6 +404,13 @@ function Review({ data, option, to }) {
     } finally {
       wait(false)
     }
+  }
+  function clearAudio() {
+    setAudio(new Map())
+    setTracks(option.tracks)
+    setCopies([])
+    message('')
+    save('')
   }
   async function zip() {
     wait(true)
@@ -561,9 +572,16 @@ function Review({ data, option, to }) {
             e.target.value = ''
           }}
         />
-        <button className="secondary" disabled={busy} onClick={() => input.current.click()}>
-          {busy ? 'Processing…' : 'Match audio files'}
-        </button>
+        <div className="audioActions">
+          <button className="secondary" disabled={busy} onClick={() => input.current.click()}>
+            {busy ? 'Processing…' : audio.size ? 'Match more files' : 'Match audio files'}
+          </button>
+          {!!audio.size && (
+            <button className="link" disabled={busy} onClick={clearAudio}>
+              Clear matches
+            </button>
+          )}
+        </div>
         {status && <p role="status">{status}</p>}
         {!!copies.length && (
           <button className="link" disabled={busy} onClick={zip}>

@@ -469,6 +469,13 @@ dialog::backdrop {
   color: var(--sub);
   font-size: 14px;
   line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.audioActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
 }
 .helpItem {
   border-top: 1px solid var(--border);

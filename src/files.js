@@ -41,6 +41,7 @@ export async function attach(files, tracks) {
     audio = new Map(),
     dupes = new Set(),
     copies = [],
+    corrections = [],
     errors = []
   for (const file of files) {
     const key = file.name.toLowerCase()
@@ -67,18 +68,28 @@ export async function attach(files, tracks) {
       continue
     }
     try {
-      const mp3 = await inspectAudio(file)
+      const meta = await inspectAudio(file)
       const tags = Object.fromEntries(
-        Object.entries(mp3.tags).filter(
+        Object.entries(meta.tags).filter(
           ([k, v]) => v && (!t[k] || (k === 'title' && t.title === stem(t.path))),
         ),
       )
-      const updated = normalize({ ...t, ...tags, cues: t.cues.length ? t.cues : mp3.cues })
+      // The audio header describes the actual samples. Library exports can
+      // still carry values from an older encode with the same filename.
+      let changed = false
+      for (const field of ['sampleRate', 'bitDepth']) {
+        const value = meta.tags[field]
+        if (!Number.isFinite(value) || value <= 0) continue
+        if (t[field] && t[field] !== value) changed = true
+        tags[field] = value
+      }
+      if (changed) corrections.push(file.name)
+      const updated = normalize({ ...t, ...tags, cues: t.cues.length ? t.cues : meta.cues })
       result.push(updated)
       cache.set(key, updated)
       audio.set(t.path, file)
-      if (t.cues.length) copies.push({ name: file.name, data: taggedCopy(mp3, t) })
-      else if (mp3.legacy) errors.push(file.name + ': Legacy markers may differ from Markers2.')
+      if (t.cues.length) copies.push({ name: file.name, data: taggedCopy(meta, t) })
+      else if (meta.legacy) errors.push(file.name + ': Legacy markers may differ from Markers2.')
     } catch (err) {
       if (!cache.has(key)) result.push(t)
       errors.push(file.name + ': ' + err.message)
@@ -94,6 +105,12 @@ export async function attach(files, tracks) {
       files.length +
       ' audio files matched.' +
       (dupes.size ? ' Duplicate filenames skipped.' : '') +
+      (corrections.length
+        ? ' The audio format differed from the playlist for ' +
+          corrections[0] +
+          (corrections.length > 1 ? ' and ' + (corrections.length - 1) + ' more' : '') +
+          '. Using the sample rate and bit depth from the audio files. Check that you matched the right version.'
+        : '') +
       (errors.length ? ' ' + errors[0] : ''),
   }
 }

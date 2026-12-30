@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { inspectAudio, taggedCopy } from '../src/serato.js'
 import { archive, attach } from '../src/files.js'
+import { convert, normalize } from '../src/formats.js'
 
 const track = {
   path: 'C:/music/音.wav',
@@ -70,6 +71,24 @@ for (const [rate, bits, encoding] of [
     )
     assert.deepEqual(Buffer.from(await file.arrayBuffer()), original)
   })
+test('real WAV format replaces stale library values without altering audio or DJ tags', async () => {
+  const original = makeWav(96000, 24, 1)
+  const source = normalize({ ...track, sampleRate: 44100, bitDepth: 16 })
+  const file = new File([original], '音.wav')
+  const { tracks, message, copies } = await attach([file], [source])
+  assert.match(message, /differed from the playlist for 音.wav/)
+  assert.equal(tracks[0].sampleRate, 96000)
+  assert.equal(tracks[0].bitDepth, 24)
+  assert.deepEqual(tracks[0].cues, source.cues)
+  assert.equal(tracks[0].title, source.title)
+  assert.equal(source.sampleRate, 44100)
+  assert.equal(source.bitDepth, 16)
+  assert.match(convert('rb', 'Test', tracks), /SampleRate="96000"/)
+  assert.deepEqual(
+    Buffer.from(await copies[0].data.arrayBuffer()).subarray(8, original.length),
+    original.subarray(8),
+  )
+})
 test('MP3 frame payload exactly preserved on writing and updating', async () => {
   const frames = Buffer.concat([Buffer.from([255, 251, 144, 0]), Buffer.alloc(4096, 22)])
   const meta = await inspectAudio(new File([frames], 'song.mp3'))

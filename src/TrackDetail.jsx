@@ -60,9 +60,10 @@ export default function TrackDetail({ track: t, file }) {
     ref.current.muted = muted
   }, [volume, muted, running, file])
   const playing = t.cues[active]
+  const looping = playing?.end > 0 && playing.end <= duration && playing.start >= 0
   useEffect(() => {
     const audio = ref.current
-    if (!audio || !playing?.end || playing.end > duration || playing.start < 0) return
+    if (!audio || !looping) return
     let frame
     function repeat() {
       if (!audio.paused && audio.currentTime >= playing.end) audio.currentTime = playing.start
@@ -70,7 +71,7 @@ export default function TrackDetail({ track: t, file }) {
     }
     frame = requestAnimationFrame(repeat)
     return () => cancelAnimationFrame(frame)
-  }, [playing, duration])
+  }, [playing, looping])
   const length = duration || t.duration
   const position = (value) => Math.max(0, Math.min(100, (value / length) * 100)) + '%'
   async function audition(c, i = -1) {
@@ -155,9 +156,13 @@ export default function TrackDetail({ track: t, file }) {
             }}
             onTimeUpdate={(e) => setTime(e.target.currentTime)}
             onPlay={() => setRunning(true)}
-            onPause={() => {
+            onPause={(e) => {
               setRunning(false)
-              setActive(-1)
+              if (!e.target.ended || !looping) setActive(-1)
+            }}
+            onEnded={() => {
+              // A saved loop can end on the final sample, before the next animation frame.
+              if (looping) audition(playing, active)
             }}
             onError={() =>
               setError('This browser cannot preview the matched audio. Export is still available.')

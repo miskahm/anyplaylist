@@ -53,6 +53,8 @@ Close the DJ software before copying a database so that pending changes are writ
 
 Ordinary conversion works on paths and metadata alone. **Audio files and cue tags** is optional. It matches unique filenames and reads existing ID3 text and Serato Markers2. If a playlist track already has numbered cues, it can create a separate copy with those cues and loops in slots 1–8. The ZIP stores audio files without compression. Extract copies before importing and point the destination playlist at their real locations.
 
+Use **Match more files** to add tracks from another folder. A new match with the same filename replaces the previous match. For WAV and AIFF files, the sample rate and bit depth come from the file header. A warning appears if those values differ from your playlist. Check that you picked the correct version. **Clear matches** returns to the playlist’s original metadata and cues.
+
 During export, MP3 audio frames and WAV/AIFF audio chunks are copied verbatim. No decoding, resampling, dithering, bit-depth changes or lossy encoding takes place during conversion. Preview playback uses your browser and device audio settings and has no effect on the download. Existing cue and loop entries in the tagged copy are replaced. Legacy Markers_ conflicts and unsupported tag/container variants are skipped. The archive is limited to under 4 GB. Original files are never modified.
 
 ## Compatibility checks
@@ -71,7 +73,7 @@ Use Node 22.14 or newer and npm. Run `npm ci`, then `npm run dev` and open http:
 
 For browser tests install Chromium using `npx playwright install chromium` or set CHROME_PATH to an installed executable. After the offline build run `npm run test:browser`, or supply a hosted URL as `npm run test:browser -- https://anyplaylist.vercel.app/`. The suite covers four viewport sizes and the crate export and re-import flow using demo data.
 
-Run `npm run test:advanced` for invalid files, playlist selection, path changes, backup restore, VirtualDJ merges, cue audition and tagged WAV downloads. Both browser suites accept a URL and support `BROWSER=firefox` or `BROWSER=webkit` with the corresponding Playwright browser installed.
+Run `npm run test:advanced` for invalid files, playlist selection, path changes, backup restore, VirtualDJ merges, cue audition and tagged WAV downloads. Run `npm run test:fidelity` with FFmpeg (including libmp3lame), ffprobe and unzip installed to compare audio stream hashes, codecs, sample rates, bit depths and channels before and after a browser download. All three browser suites accept a URL and support `BROWSER=firefox` or `BROWSER=webkit` with the corresponding Playwright browser installed.
 
 Vercel uses the **Other** preset, `npm run build` and `dist`. No environment variables are required. The deployed Content Security Policy restricts network connections to the same origin. Connect the repository's main branch for production builds.
 
